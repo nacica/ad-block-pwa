@@ -1,5 +1,5 @@
 // メインアプリロジック
-// ブックマークレット生成・UI制御・設定管理
+// ブックマークレット生成・UI制御・設定管理・アニメーション
 
 (function() {
   'use strict';
@@ -13,35 +13,46 @@
     renderUI();
     bindEvents();
     registerServiceWorker();
+    initScrollAnimations();
   }
 
   // Service Worker登録
   function registerServiceWorker() {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(function(err) {
-        // Service Worker登録失敗時は静かに無視（機能に影響なし）
-      });
+      navigator.serviceWorker.register('./sw.js').catch(function() {});
     }
+  }
+
+  // スクロールアニメーション（Intersection Observer）
+  function initScrollAnimations() {
+    if (!('IntersectionObserver' in window)) return;
+
+    var observer = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) {
+          entry.target.style.animationPlayState = 'running';
+        }
+      });
+    }, { threshold: 0.1 });
+
+    document.querySelectorAll('.card, .generate-wrapper').forEach(function(el) {
+      observer.observe(el);
+    });
   }
 
   // UI状態を復元・描画
   function renderUI() {
-    // トグルの状態を復元
     var adsToggle = document.getElementById('toggle-ads');
     var shortsToggle = document.getElementById('toggle-shorts');
     if (adsToggle) adsToggle.checked = settings.blockAds;
     if (shortsToggle) shortsToggle.checked = settings.blockShorts;
 
-    // サイト選択の状態を復元
     var siteButtons = document.querySelectorAll('.site-btn');
     siteButtons.forEach(function(btn) {
       btn.classList.toggle('active', btn.dataset.site === settings.selectedSite);
     });
 
-    // カスタムセレクタ一覧を描画
     renderCustomSelectors();
-
-    // ブックマークレットを自動生成
     updateBookmarklet();
   }
 
@@ -64,20 +75,23 @@
     // サイト選択ボタン
     document.querySelectorAll('.site-btn').forEach(function(btn) {
       btn.addEventListener('click', function() {
-        document.querySelectorAll('.site-btn').forEach(function(b) {
-          b.classList.remove('active');
-        });
+        var prevActive = document.querySelector('.site-btn.active');
+        if (prevActive) prevActive.classList.remove('active');
         this.classList.add('active');
         settings.selectedSite = this.dataset.site;
         saveSettings(settings);
         updateBookmarklet();
+
+        // リップルエフェクト
+        createRipple(this, event);
       });
     });
 
     // ブックマークレット生成ボタン
-    document.getElementById('btn-generate').addEventListener('click', function() {
+    document.getElementById('btn-generate').addEventListener('click', function(e) {
       updateBookmarklet();
       showOutput();
+      createParticleBurst(e);
     });
 
     // コピーボタン
@@ -90,11 +104,9 @@
       addNewCustomSelector();
     });
 
-    // カスタムセレクタ入力でEnterキー対応
+    // Enterキー対応
     document.getElementById('input-custom-selector').addEventListener('keypress', function(e) {
-      if (e.key === 'Enter') {
-        addNewCustomSelector();
-      }
+      if (e.key === 'Enter') addNewCustomSelector();
     });
 
     // カスタムルール展開トグル
@@ -105,6 +117,60 @@
       arrow.classList.toggle('open');
     });
   }
+
+  // リップルエフェクト
+  function createRipple(element, e) {
+    var ripple = document.createElement('span');
+    var rect = element.getBoundingClientRect();
+    var size = Math.max(rect.width, rect.height);
+    var x = (e ? e.clientX : rect.left + rect.width / 2) - rect.left - size / 2;
+    var y = (e ? e.clientY : rect.top + rect.height / 2) - rect.top - size / 2;
+
+    ripple.style.cssText = 'position:absolute;border-radius:50%;' +
+      'background:radial-gradient(circle,rgba(0,245,212,0.3),transparent 70%);' +
+      'width:' + size + 'px;height:' + size + 'px;' +
+      'left:' + x + 'px;top:' + y + 'px;' +
+      'transform:scale(0);animation:rippleAnim 0.6s ease-out forwards;pointer-events:none;';
+
+    element.style.position = 'relative';
+    element.style.overflow = 'hidden';
+    element.appendChild(ripple);
+
+    setTimeout(function() { ripple.remove(); }, 700);
+  }
+
+  // パーティクルバースト（生成ボタン）
+  function createParticleBurst(e) {
+    var colors = ['#00f5d4', '#7b61ff', '#f72585', '#4cc9f0', '#fee440'];
+    var container = document.createElement('div');
+    container.className = 'particle-burst';
+    container.style.left = e.clientX + 'px';
+    container.style.top = e.clientY + 'px';
+    document.body.appendChild(container);
+
+    for (var i = 0; i < 20; i++) {
+      var particle = document.createElement('div');
+      particle.className = 'particle';
+      var angle = (Math.PI * 2 / 20) * i;
+      var distance = 40 + Math.random() * 80;
+      var tx = Math.cos(angle) * distance;
+      var ty = Math.sin(angle) * distance;
+      particle.style.cssText =
+        'background:' + colors[i % colors.length] + ';' +
+        '--tx:' + tx + 'px;--ty:' + ty + 'px;' +
+        'animation-delay:' + (Math.random() * 0.1) + 's;';
+      container.appendChild(particle);
+    }
+
+    setTimeout(function() { container.remove(); }, 1000);
+  }
+
+  // リップルアニメーションをスタイルシートに追加
+  (function() {
+    var style = document.createElement('style');
+    style.textContent = '@keyframes rippleAnim{to{transform:scale(2.5);opacity:0}}';
+    document.head.appendChild(style);
+  })();
 
   // ブックマークレット生成
   function generateBookmarklet(options) {
@@ -120,20 +186,13 @@
       selectors = selectors.concat(options.customSelectors);
     }
 
-    if (selectors.length === 0) {
-      return '';
-    }
+    if (selectors.length === 0) return '';
 
-    // CSSルール生成
     var css = selectors
       .map(function(s) { return s + '{display:none!important;visibility:hidden!important}'; })
       .join('');
 
-    // セレクタ文字列（MutationObserver用）
     var selectorStr = selectors.join(',');
-
-    // ブックマークレットコード生成
-    // シングルクォートをエスケープ
     var escapedCss = css.replace(/'/g, "\\'");
     var escapedSelectors = selectorStr.replace(/'/g, "\\'");
 
@@ -156,10 +215,10 @@
       "});" +
       "o.observe(document.body,{childList:true,subtree:true});" +
       "var d=document.createElement('div');" +
-      "d.style.cssText='position:fixed;top:20px;right:20px;background:#00d4aa;color:#1a1a2e;padding:12px 20px;border-radius:12px;font-size:14px;font-family:system-ui;z-index:999999;box-shadow:0 4px 12px rgba(0,0,0,0.3)';" +
-      "d.textContent='CleanBrowse: '+count+'個の要素をブロック';" +
+      "d.style.cssText='position:fixed;top:20px;right:20px;background:linear-gradient(135deg,#f72585,#7b61ff,#4cc9f0);color:#fff;padding:14px 24px;border-radius:16px;font-size:14px;font-weight:700;font-family:system-ui;z-index:999999;box-shadow:0 8px 32px rgba(123,97,255,0.4);backdrop-filter:blur(10px)';" +
+      "d.textContent='CleanBrowse: '+count+' blocked';" +
       "document.body.appendChild(d);" +
-      "setTimeout(function(){d.style.transition='opacity 0.5s';d.style.opacity='0';setTimeout(function(){d.remove()},500)},3000);" +
+      "setTimeout(function(){d.style.transition='all 0.5s cubic-bezier(0.16,1,0.3,1)';d.style.opacity='0';d.style.transform='translateY(-20px)';setTimeout(function(){d.remove()},500)},3000);" +
     "})())";
 
     return code;
@@ -191,8 +250,6 @@
 
     outputCode.textContent = currentBookmarklet;
     outputSection.classList.add('open');
-
-    // スクロールして表示
     outputSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
@@ -219,7 +276,7 @@
     }
   }
 
-  // フォールバックコピー（古いブラウザ対応）
+  // フォールバックコピー
   function fallbackCopy() {
     var textarea = document.createElement('textarea');
     textarea.value = currentBookmarklet;
@@ -248,7 +305,6 @@
     statusMsg.style.display = 'block';
     setTimeout(function() { statusMsg.style.display = 'none'; }, 2000);
 
-    // ボタンのテキストを一時変更
     var btn = document.getElementById('btn-copy');
     var originalText = btn.textContent;
     btn.textContent = 'コピー完了！';
@@ -266,7 +322,6 @@
 
     if (!selector) return;
 
-    // CSSセレクタとして有効か簡易チェック
     try {
       document.querySelector(selector);
     } catch (e) {
@@ -303,18 +358,30 @@
 
       var deleteBtn = document.createElement('button');
       deleteBtn.className = 'btn-delete-selector';
-      deleteBtn.textContent = '×';
+      deleteBtn.textContent = '\u00d7';
       deleteBtn.setAttribute('aria-label', '削除');
       deleteBtn.addEventListener('click', function() {
-        settings = removeCustomSelector(index);
-        renderCustomSelectors();
-        updateBookmarklet();
+        item.style.animation = 'itemSlideOut 0.3s ease forwards';
+        setTimeout(function() {
+          settings = removeCustomSelector(index);
+          renderCustomSelectors();
+          updateBookmarklet();
+        }, 300);
       });
 
       item.appendChild(text);
       item.appendChild(deleteBtn);
       list.appendChild(item);
     });
+
+    // 削除アニメーション追加
+    var style = document.getElementById('dynamic-styles');
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'dynamic-styles';
+      style.textContent = '@keyframes itemSlideOut{to{opacity:0;transform:translateX(30px);height:0;padding:0;margin:0;border:0}}';
+      document.head.appendChild(style);
+    }
   }
 
   // DOMContentLoaded で初期化

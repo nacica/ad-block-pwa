@@ -4,8 +4,8 @@
   "description": "広告とショート動画をブロックするツール",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#1a1a2e",
-  "theme_color": "#00d4aa",
+  "background_color": "#05050f",
+  "theme_color": "#05050f",
   "orientation": "portrait",
   "icons": [
     {
