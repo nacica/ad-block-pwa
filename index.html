@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#00d4aa">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CleanBrowse">
+  <meta name="description" content="広告とショート動画をブロックするツール">
+  <title>CleanBrowse</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+
+  <!-- ヘッダー -->
+  <header class="app-header">
+    <h1>CleanBrowse</h1>
+    <p class="subtitle">広告 &amp; ショート動画ブロッカー</p>
+  </header>
+
+  <main class="main-content">
+
+    <!-- フィルタ設定 -->
+    <section class="card">
+      <h2 class="card-title">フィルタ設定</h2>
+      <div class="toggle-row">
+        <span class="toggle-label">広告をブロック</span>
+        <label class="toggle-switch">
+          <input type="checkbox" id="toggle-ads" checked>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">ショート動画をブロック</span>
+        <label class="toggle-switch">
+          <input type="checkbox" id="toggle-shorts" checked>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </section>
+
+    <!-- サイト選択 -->
+    <section class="card">
+      <h2 class="card-title">サイト選択</h2>
+      <div class="site-grid">
+        <button class="site-btn active" data-site="youtube">
+          <span class="site-icon">&#9654;</span> YouTube
+        </button>
+        <button class="site-btn" data-site="twitter">
+          <span class="site-icon">&#10006;</span> X / Twitter
+        </button>
+        <button class="site-btn" data-site="instagram">
+          <span class="site-icon">&#9737;</span> Instagram
+        </button>
+        <button class="site-btn" data-site="facebook">
+          <span class="site-icon">&#9830;</span> Facebook
+        </button>
+        <button class="site-btn full-width" data-site="general">
+          <span class="site-icon">&#127760;</span> 一般サイト
+        </button>
+      </div>
+    </section>
+
+    <!-- 生成ボタン -->
+    <button class="btn-generate" id="btn-generate">
+      ブックマークレットを生成
+    </button>
+
+    <!-- ステータスメッセージ -->
+    <div class="status-message" id="status-message"></div>
+
+    <!-- 出力セクション -->
+    <section class="card output-section" id="output-section">
+      <h2 class="card-title">生成されたコード</h2>
+      <div class="output-code" id="output-code"></div>
+      <button class="btn-copy" id="btn-copy">コードをコピー</button>
+    </section>
+
+    <!-- 使い方 -->
+    <section class="card">
+      <h2 class="card-title">使い方</h2>
+      <div class="instructions">
+        <div class="step">
+          <span class="step-number">1</span>
+          <span>上でフィルタ設定とサイトを選ぶ</span>
+        </div>
+        <div class="step">
+          <span class="step-number">2</span>
+          <span>「ブックマークレットを生成」を押す</span>
+        </div>
+        <div class="step">
+          <span class="step-number">3</span>
+          <span>生成されたコードをコピーする</span>
+        </div>
+        <div class="step">
+          <span class="step-number">4</span>
+          <span>Safariで適当なページをブックマークに追加し、編集画面でURLをコピーしたコードに置き換える</span>
+        </div>
+        <div class="step">
+          <span class="step-number">5</span>
+          <span>対象サイトを開いた状態でブックマークをタップすると、広告・ショート動画がブロックされます</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- カスタムルール -->
+    <section class="card">
+      <div class="custom-rules-header" id="custom-rules-header">
+        <h2 class="card-title" style="margin-bottom:0">カスタムルール</h2>
+        <span class="arrow"></span>
+      </div>
+      <div class="custom-rules-content" id="custom-rules-content">
+        <div class="input-row">
+          <input
+            type="text"
+            class="input-selector"
+            id="input-custom-selector"
+            placeholder="CSSセレクタ (例: .ad-box)"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          >
+          <button class="btn-add" id="btn-add-selector" aria-label="追加">+</button>
+        </div>
+        <div class="custom-selectors-list" id="custom-selectors-list"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    CleanBrowse v1.0 - 無料 &amp; オープンソース
+  </footer>
+
+  <!-- JavaScript読み込み（順序重要） -->
+  <script src="./js/filter-rules.js"></script>
+  <script src="./js/storage.js"></script>
+  <script src="./js/app.js"></script>
+
+</body>
+</html>
